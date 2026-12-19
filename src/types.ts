@@ -19,6 +19,8 @@ export type PageId =
   | 'home'
   | 'profile'
   | 'post-need'
+  | 'find-teams'
+  | 'my-teams'
   | 'matches'
   | 'beginners'
   | 'team'
@@ -185,4 +187,74 @@ export interface AppPersistedState {
   mentorRequests: Record<string, RequestStatus>;
   podRequests: Record<string, RequestStatus>;
   activeStarterProjectId: string;
+}
+
+export interface CloudUserProfile {
+  uid: string;
+  name: string;
+  email: string;
+  college: string;
+  department: string;
+  semester: string;
+  skills: string[];
+  wantsToLearn: string[];
+  bio: string;
+  contact: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CloudTeam {
+  id: string;
+  teamName: string;
+  eventName: string;
+  description: string;
+  requiredSkills: string[];
+  maxSize: number;
+  memberCount: number;
+  memberIds: string[];
+  leaderUid: string;
+  leaderName: string;
+  leaderCollege: string;
+  status: 'open' | 'full';
+  isPublic: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CloudTeamMember {
+  uid: string;
+  name: string;
+  college: string;
+  department: string;
+  semester: string;
+  skills: string[];
+  role: 'leader' | 'member';
+  joinedAt?: unknown;
+}
+
+export type JoinRequestStatus = 'pending' | 'accepted' | 'rejected';
+
+export interface CloudJoinRequest {
+  id: string;
+  teamId: string;
+  teamName: string;
+  eventName: string;
+  leaderUid: string;
+  applicantUid: string;
+  applicantName: string;
+  applicantCollege: string;
+  applicantDepartment: string;
+  applicantSemester: string;
+  applicantSkills: string[];
+  message: string;
+  status: JoinRequestStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface TeamSkillMatch {
+  percentage: number;
+  matchedSkills: string[];
+  missingSkills: string[];
 }

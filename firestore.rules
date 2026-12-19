@@ -1,0 +1,374 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(listVal, minItems, maxItems) {
+      return listVal is list
+        && listVal.size() >= minItems
+        && listVal.size() <= maxItems
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 60));
+    }
+
+    // 2. Validation Blueprints (Anti-Update-Gap)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'college', 'department', 'semester',
+          'skills', 'wantsToLearn', 'bio', 'contact', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'email', 'college', 'department', 'semester',
+          'skills', 'wantsToLearn', 'bio', 'contact', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.name, 1, 80)
+        && isValidString(data.email, 3, 120)
+        && isValidString(data.college, 1, 120)
+        && isValidString(data.department, 1, 80)
+        && isValidString(data.semester, 1, 40)
+        && isValidStringList(data.skills, 0, 25)
+        && isValidStringList(data.wantsToLearn, 0, 20)
+        && isValidString(data.bio, 0, 400)
+        && isValidString(data.contact, 0, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll([
+          'id', 'teamName', 'eventName', 'description', 'requiredSkills',
+          'maxSize', 'memberCount', 'memberIds', 'leaderUid', 'leaderName',
+          'leaderCollege', 'status', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'teamName', 'eventName', 'description', 'requiredSkills',
+          'maxSize', 'memberCount', 'memberIds', 'leaderUid', 'leaderName',
+          'leaderCollege', 'status', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidString(data.teamName, 1, 80)
+        && isValidString(data.eventName, 1, 80)
+        && isValidString(data.description, 0, 500)
+        && isValidStringList(data.requiredSkills, 1, 15)
+        && data.maxSize is int
+        && data.maxSize >= 2
+        && data.maxSize <= 10
+        && data.memberCount is int
+        && data.memberCount >= 1
+        && data.memberCount <= data.maxSize
+        && data.memberIds is list
+        && data.memberIds.size() == data.memberCount
+        && data.memberIds.size() <= 10
+        && data.memberIds.toSet().size() == data.memberIds.size()
+        && data.memberIds[0] is string
+        && isValidId(data.leaderUid)
+        && isValidString(data.leaderName, 1, 80)
+        && isValidString(data.leaderCollege, 0, 120)
+        && data.status in ['open', 'full']
+        && (
+          (data.memberCount == data.maxSize && data.status == 'full')
+          || (data.memberCount < data.maxSize && data.status == 'open')
+        )
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamMember(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'college', 'department', 'semester',
+          'skills', 'role', 'joinedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'college', 'department', 'semester',
+          'skills', 'role', 'joinedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidString(data.name, 1, 80)
+        && isValidString(data.college, 0, 120)
+        && isValidString(data.department, 0, 80)
+        && isValidString(data.semester, 0, 40)
+        && isValidStringList(data.skills, 0, 25)
+        && data.role in ['leader', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidJoinRequest(data) {
+      return data.keys().hasAll([
+          'id', 'teamId', 'teamName', 'eventName', 'leaderUid',
+          'applicantUid', 'applicantName', 'applicantCollege',
+          'applicantDepartment', 'applicantSemester', 'applicantSkills',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'teamId', 'teamName', 'eventName', 'leaderUid',
+          'applicantUid', 'applicantName', 'applicantCollege',
+          'applicantDepartment', 'applicantSemester', 'applicantSkills',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.teamId)
+        && isValidString(data.teamName, 1, 80)
+        && isValidString(data.eventName, 1, 80)
+        && isValidId(data.leaderUid)
+        && isValidId(data.applicantUid)
+        && isValidString(data.applicantName, 1, 80)
+        && isValidString(data.applicantCollege, 0, 120)
+        && isValidString(data.applicantDepartment, 0, 80)
+        && isValidString(data.applicantSemester, 0, 40)
+        && isValidStringList(data.applicantSkills, 0, 25)
+        && isValidString(data.message, 0, 300)
+        && data.status in ['pending', 'accepted', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection 1: Private Student Profiles (Strict PII Isolation)
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'college', 'department', 'semester',
+          'skills', 'wantsToLearn', 'bio', 'contact', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Collection 2: Shared Teams (private teams visible only to leader/members)
+    match /teams/{teamId} {
+      allow get: if isSignedIn()
+        && isValidId(teamId)
+        && (
+          existing().isPublic == true
+          || existing().leaderUid == request.auth.uid
+          || request.auth.uid in existing().memberIds
+        );
+
+      allow list: if isSignedIn()
+        && (
+          existing().isPublic == true
+          || request.auth.uid in existing().memberIds
+          || existing().leaderUid == request.auth.uid
+        );
+
+      // Atomic creation: leader doc in /teams/{teamId}/members/{leaderUid} must be created in same batch
+      allow create: if isVerifiedUser()
+        && isValidId(teamId)
+        && isValidTeam(incoming())
+        && incoming().id == teamId
+        && incoming().leaderUid == request.auth.uid
+        && incoming().memberCount == 1
+        && incoming().memberIds == [request.auth.uid]
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid));
+
+      // Action-Based Updates (Leader only)
+      allow update: if (
+        isVerifiedUser()
+        && isValidId(teamId)
+        && isValidTeam(incoming())
+        && incoming().id == existing().id
+        && incoming().leaderUid == existing().leaderUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().leaderUid == request.auth.uid
+        && (
+          // Action 1: Edit team details
+          (
+            incoming().maxSize >= existing().memberCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'teamName', 'eventName', 'description', 'requiredSkills',
+              'maxSize', 'status', 'leaderName', 'leaderCollege', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Accept a new member (unique, strictly increments by 1, cannot exceed maxSize)
+          (
+            existing().memberCount < existing().maxSize
+            && incoming().memberCount == existing().memberCount + 1
+            && incoming().memberIds.size() == existing().memberIds.size() + 1
+            && incoming().memberIds.hasAll(existing().memberIds)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberIds', 'memberCount', 'status', 'updatedAt'
+            ])
+          )
+        )
+      );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(teamId)
+        && existing().leaderUid == request.auth.uid;
+
+      // Subcollection: Team Roster (Master Gate synced with parent /teams/{teamId})
+      match /members/{memberUid} {
+        allow get: if isSignedIn()
+          && isValidId(teamId)
+          && isValidId(memberUid)
+          && (
+            get(/databases/$(database)/documents/teams/$(teamId)).data.isPublic == true
+            || get(/databases/$(database)/documents/teams/$(teamId)).data.leaderUid == request.auth.uid
+            || request.auth.uid in get(/databases/$(database)/documents/teams/$(teamId)).data.memberIds
+          );
+
+        allow list: if isSignedIn()
+          && (
+            get(/databases/$(database)/documents/teams/$(teamId)).data.isPublic == true
+            || get(/databases/$(database)/documents/teams/$(teamId)).data.leaderUid == request.auth.uid
+            || request.auth.uid in get(/databases/$(database)/documents/teams/$(teamId)).data.memberIds
+          );
+
+        // Action 1: Leader adds self during atomic team creation
+        // Action 2: Leader adds applicant during atomic join-request acceptance
+        allow create: if isVerifiedUser()
+          && isValidId(teamId)
+          && isValidId(memberUid)
+          && isValidTeamMember(incoming())
+          && incoming().uid == memberUid
+          && incoming().joinedAt == request.time
+          && (
+            (
+              memberUid == request.auth.uid
+              && incoming().role == 'leader'
+              && getAfter(/databases/$(database)/documents/teams/$(teamId)).data.leaderUid == request.auth.uid
+              && getAfter(/databases/$(database)/documents/teams/$(teamId)).data.memberCount == 1
+            )
+            ||
+            (
+              incoming().role == 'member'
+              && get(/databases/$(database)/documents/teams/$(teamId)).data.leaderUid == request.auth.uid
+              && get(/databases/$(database)/documents/teams/$(teamId)).data.memberCount < get(/databases/$(database)/documents/teams/$(teamId)).data.maxSize
+              && !(memberUid in get(/databases/$(database)/documents/teams/$(teamId)).data.memberIds)
+              && get(/databases/$(database)/documents/joinRequests/$(teamId + '_' + memberUid)).data.status == 'pending'
+              && getAfter(/databases/$(database)/documents/joinRequests/$(teamId + '_' + memberUid)).data.status == 'accepted'
+              && getAfter(/databases/$(database)/documents/teams/$(teamId)).data.memberCount == get(/databases/$(database)/documents/teams/$(teamId)).data.memberCount + 1
+            )
+          );
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(teamId)
+          && isValidId(memberUid)
+          && get(/databases/$(database)/documents/teams/$(teamId)).data.leaderUid == request.auth.uid;
+      }
+    }
+
+    // Collection 3: Join Requests (Deterministic ID prevents duplicates)
+    match /joinRequests/{requestId} {
+      allow get: if isSignedIn()
+        && isValidId(requestId)
+        && (
+          existing().applicantUid == request.auth.uid
+          || existing().leaderUid == request.auth.uid
+        );
+
+      allow list: if isSignedIn()
+        && (
+          existing().applicantUid == request.auth.uid
+          || existing().leaderUid == request.auth.uid
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidJoinRequest(incoming())
+        && incoming().id == requestId
+        && incoming().applicantUid == request.auth.uid
+        && requestId == incoming().teamId + '_' + request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/teams/$(incoming().teamId))
+        && get(/databases/$(database)/documents/teams/$(incoming().teamId)).data.isPublic == true
+        && get(/databases/$(database)/documents/teams/$(incoming().teamId)).data.leaderUid == incoming().leaderUid
+        && get(/databases/$(database)/documents/teams/$(incoming().teamId)).data.leaderUid != request.auth.uid
+        && get(/databases/$(database)/documents/teams/$(incoming().teamId)).data.status == 'open'
+        && get(/databases/$(database)/documents/teams/$(incoming().teamId)).data.memberCount < get(/databases/$(database)/documents/teams/$(incoming().teamId)).data.maxSize
+        && !(request.auth.uid in get(/databases/$(database)/documents/teams/$(incoming().teamId)).data.memberIds);
+
+      // Leader-only Accept / Reject with Terminal State Lock and Atomic Roster Sync
+      allow update: if (
+        isVerifiedUser()
+        && isValidId(requestId)
+        && isValidJoinRequest(incoming())
+        && existing().status == 'pending'
+        && existing().leaderUid == request.auth.uid
+        && get(/databases/$(database)/documents/teams/$(existing().teamId)).data.leaderUid == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().teamId == existing().teamId
+        && incoming().leaderUid == existing().leaderUid
+        && incoming().applicantUid == existing().applicantUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          incoming().status == 'rejected'
+          || (
+            incoming().status == 'accepted'
+            && get(/databases/$(database)/documents/teams/$(existing().teamId)).data.memberCount < get(/databases/$(database)/documents/teams/$(existing().teamId)).data.maxSize
+            && !(existing().applicantUid in get(/databases/$(database)/documents/teams/$(existing().teamId)).data.memberIds)
+            && existsAfter(/databases/$(database)/documents/teams/$(existing().teamId)/members/$(existing().applicantUid))
+            && getAfter(/databases/$(database)/documents/teams/$(existing().teamId)).data.memberCount == get(/databases/$(database)/documents/teams/$(existing().teamId)).data.memberCount + 1
+          )
+        )
+      );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(requestId)
+        && existing().applicantUid == request.auth.uid
+        && existing().status == 'pending';
+    }
+  }
+}

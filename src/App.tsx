@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AuthProvider, useAuth } from './components/AuthContext';
+import { AuthModal } from './components/AuthModal';
+import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { RoseBackground } from './components/RoseBackground';
@@ -8,9 +11,11 @@ import {
   SAMPLE_STUDENTS,
 } from './data/sampleData';
 import { BeginnersPage } from './pages/BeginnersPage';
+import { FindTeamsPage } from './pages/FindTeamsPage';
 import { HomePage } from './pages/HomePage';
 import { PrivacyPolicyPage, TermsPage } from './pages/LegalPages';
 import { MatchesPage } from './pages/MatchesPage';
+import { MyTeamsPage } from './pages/MyTeamsPage';
 import { PostNeedPage } from './pages/PostNeedPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TeamPage } from './pages/TeamPage';
@@ -42,6 +47,8 @@ const VALID_PAGES: PageId[] = [
   'home',
   'profile',
   'post-need',
+  'find-teams',
+  'my-teams',
   'matches',
   'beginners',
   'team',
@@ -157,7 +164,8 @@ function loadSafeAppState(): AppPersistedState {
   };
 }
 
-export default function App() {
+function AppContent() {
+  const { cloudProfile, needsProfileSetup } = useAuth();
   const [appState, setAppState] = useState<AppPersistedState>(() =>
     loadSafeAppState()
   );
@@ -170,11 +178,42 @@ export default function App() {
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [matchSkillFilter, setMatchSkillFilter] = useState<string | null>(null);
   const [matchGapsOnly, setMatchGapsOnly] = useState<boolean>(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(
+    null
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
     writeThemePreference(isDark ? 'dark' : 'light');
   }, [isDark]);
+
+  // Keep local profile name/skills synced gently when a verified cloud profile loads
+  useEffect(() => {
+    if (!cloudProfile) return;
+    setAppState((prev) => {
+      const existingNames = new Set(
+        prev.userProfile.skills.map((s) => s.name.toLowerCase())
+      );
+      const mergedSkills = [...prev.userProfile.skills];
+      for (const sk of cloudProfile.skills) {
+        if (!existingNames.has(sk.toLowerCase())) {
+          mergedSkills.push({ name: sk, level: 'Intermediate' });
+        }
+      }
+      return {
+        ...prev,
+        userProfile: {
+          ...prev.userProfile,
+          name: cloudProfile.name || prev.userProfile.name,
+          branch: cloudProfile.department || prev.userProfile.branch,
+          skills: mergedSkills,
+          contact: cloudProfile.contact || prev.userProfile.contact,
+          isVerifiedCampus: true,
+          verifiedEmail: cloudProfile.email,
+        },
+      };
+    });
+  }, [cloudProfile]);
 
   useEffect(() => {
     const saved = writeStorage(STORAGE_KEY, appState);
@@ -560,6 +599,7 @@ export default function App() {
         onNavigate={navigate}
         isDark={isDark}
         onToggleTheme={() => setIsDark((prev) => !prev)}
+        onOpenAuth={(mode = 'login') => setAuthModalMode(mode)}
       />
 
       <main
@@ -596,6 +636,7 @@ export default function App() {
             profile={appState.userProfile}
             onUpdateProfile={handleUpdateProfile}
             onResetDemoData={handleResetDemoData}
+            onOpenAuth={(mode = 'login') => setAuthModalMode(mode)}
             onNavigate={navigate}
           />
         )}
@@ -608,6 +649,21 @@ export default function App() {
             onCreateNeed={handleCreateNeed}
             onUpdateNeed={handleUpdateNeed}
             onDeleteNeed={handleDeleteNeed}
+            onOpenAuth={(mode = 'login') => setAuthModalMode(mode)}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'find-teams' && (
+          <FindTeamsPage
+            onOpenAuth={(mode = 'login') => setAuthModalMode(mode)}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'my-teams' && (
+          <MyTeamsPage
+            onOpenAuth={(mode = 'login') => setAuthModalMode(mode)}
             onNavigate={navigate}
           />
         )}
@@ -683,6 +739,24 @@ export default function App() {
       </main>
 
       <Footer onNavigate={navigate} />
+
+      {(authModalMode !== null || needsProfileSetup) && (
+        <AuthModal
+          initialMode={authModalMode ?? 'register'}
+          forceProfileSetup={needsProfileSetup}
+          onClose={() => setAuthModalMode(null)}
+        />
+      )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <FirestoreErrorBoundary>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </FirestoreErrorBoundary>
   );
 }

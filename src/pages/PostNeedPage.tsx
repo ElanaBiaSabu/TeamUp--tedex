@@ -1,8 +1,11 @@
-import { ArrowRight, Check, ChevronDown, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Cloud, LogIn, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
+import { useAuth } from '../components/AuthContext';
 import { EventLogo, PostNeedMark } from '../components/BrandVisuals';
 import { FreeSlotGrid } from '../components/FreeSlotGrid';
 import { EVENT_TAGS, SKILL_CATALOG } from '../data/sampleData';
+import { getFriendlyFirebaseError } from '../lib/firebase';
+import { createCloudTeam } from '../services/firestoreService';
 import type { EventTag, PageId, ProjectNeed, SlotKey } from '../types';
 
 interface PostNeedPageProps {
@@ -12,6 +15,7 @@ interface PostNeedPageProps {
   onCreateNeed: (need: ProjectNeed) => void;
   onUpdateNeed: (need: ProjectNeed) => void;
   onDeleteNeed: (needId: string) => void;
+  onOpenAuth: (mode?: 'login' | 'register') => void;
   onNavigate: (page: PageId) => void;
 }
 
@@ -22,12 +26,15 @@ export function PostNeedPage({
   onCreateNeed,
   onUpdateNeed,
   onDeleteNeed,
+  onOpenAuth,
   onNavigate,
 }: PostNeedPageProps) {
+  const { user, cloudProfile, isVerified } = useAuth();
   const [editingNeedId, setEditingNeedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [projectName, setProjectName] = useState('');
   const [eventTag, setEventTag] = useState<EventTag>('SIH');
+  const [customEventName, setCustomEventName] = useState('');
   const [skillsNeeded, setSkillsNeeded] = useState<string[]>([
     'React',
     'Node',
@@ -41,9 +48,12 @@ export function PostNeedPage({
     'Sat-Morning',
   ]);
   const [beginnerFriendly, setBeginnerFriendly] = useState<boolean>(true);
+  const [publishToCloud, setPublishToCloud] = useState<boolean>(true);
+  const [publishing, setPublishing] = useState<boolean>(false);
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [createdBanner, setCreatedBanner] = useState<string | null>(null);
+  const [createdInCloud, setCreatedInCloud] = useState<boolean>(false);
   const [showSlotGrid, setShowSlotGrid] = useState(false);
 
   const availableSkills = Array.from(
@@ -102,22 +112,24 @@ export function PostNeedPage({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectName.trim()) {
-      setError('Please enter a project name.');
+      setError('Please enter a team or project name.');
       return;
     }
     if (skillsNeeded.length === 0) {
-      setError('Please select at least one skill needed for this project.');
+      setError('Please select at least one skill needed for this team.');
       return;
     }
 
     setError(null);
+    setCreatedInCloud(false);
     const trimmedName = projectName.trim();
+    const resolvedEventName = customEventName.trim() || eventTag;
     const resolvedDesc =
       description.trim() ||
-      `${eventTag} team looking for ${skillsNeeded.join(', ')}.`;
+      `${resolvedEventName} team looking for ${skillsNeeded.join(', ')}.`;
 
     if (editingNeedId) {
       const existing = needs.find((n) => n.id === editingNeedId);
@@ -139,6 +151,28 @@ export function PostNeedPage({
       return;
     }
 
+    const canPublish = Boolean(publishToCloud && user && isVerified && cloudProfile);
+    if (canPublish && cloudProfile) {
+      setPublishing(true);
+      try {
+        await createCloudTeam({
+          leader: cloudProfile,
+          teamName: trimmedName,
+          eventName: resolvedEventName,
+          description: resolvedDesc,
+          requiredSkills: skillsNeeded,
+          maxSize: teamSize,
+        });
+        setCreatedInCloud(true);
+      } catch (err) {
+        setError(getFriendlyFirebaseError(err));
+        setPublishing(false);
+        return;
+      } finally {
+        setPublishing(false);
+      }
+    }
+
     const newNeed: ProjectNeed = {
       id: `need-${Date.now()}`,
       projectName: trimmedName,
@@ -153,9 +187,12 @@ export function PostNeedPage({
 
     onCreateNeed(newNeed);
     setCreatedBanner(
-      `Posted "${newNeed.projectName}" and set it as the active need.`
+      canPublish
+        ? `Published "${newNeed.projectName}" to Cloud Firestore! Other students can now find it and request to join.`
+        : `Posted "${newNeed.projectName}" and set it as the active need.`
     );
     setProjectName('');
+    setCustomEventName('');
     setDescription('');
   };
 
@@ -196,14 +233,30 @@ export function PostNeedPage({
             />
             <span>{createdBanner}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('matches')}
-            className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#8E2C4A] px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-[#702038]"
-          >
-            <span>View ranked matches</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {createdInCloud && (
+              <button
+                type="button"
+                onClick={() => onNavigate('find-teams')}
+                className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#8E2C4A] px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-[#702038]"
+              >
+                <span>Open Find a Team</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate(createdInCloud ? 'my-teams' : 'matches')}
+              className={`inline-flex items-center gap-1.5 rounded-[6px] px-3.5 py-1.5 text-sm font-semibold ${
+                createdInCloud
+                  ? 'glass-input text-[#2A1A1F] dark:text-[#F2E9EC]'
+                  : 'bg-[#8E2C4A] text-white hover:bg-[#702038]'
+              }`}
+            >
+              <span>{createdInCloud ? 'Leader Dashboard' : 'View ranked matches'}</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -254,10 +307,28 @@ export function PostNeedPage({
 
             <div className="space-y-1.5">
               <label
+                htmlFor="need-custom-event"
+                className="block text-sm font-medium text-[#2A1A1F] dark:text-[#F2E9EC]"
+              >
+                Specific event / hackathon name (optional)
+              </label>
+              <input
+                id="need-custom-event"
+                type="text"
+                maxLength={80}
+                value={customEventName}
+                onChange={(e) => setCustomEventName(e.target.value)}
+                placeholder={`Defaults to ${eventTag} (e.g. Smart India Hackathon 2026)`}
+                className="glass-input w-full rounded-[6px] px-3.5 py-2.5 text-base text-[#2A1A1F] placeholder:text-[#6B5058] dark:text-[#F2E9EC] dark:placeholder:text-[#A9959C]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
                 htmlFor="need-team-size"
                 className="block text-sm font-medium text-[#2A1A1F] dark:text-[#F2E9EC]"
               >
-                Target team size (including you)
+                Maximum team size (including you)
               </label>
               <select
                 id="need-team-size"
@@ -265,7 +336,7 @@ export function PostNeedPage({
                 onChange={(e) => setTeamSize(Number(e.target.value))}
                 className="glass-input w-full rounded-[6px] px-3.5 py-2.5 text-base text-[#2A1A1F] dark:text-[#F2E9EC]"
               >
-                {[2, 3, 4, 5, 6].map((size) => (
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((size) => (
                   <option key={size} value={size}>
                     {size} members
                   </option>
@@ -427,11 +498,59 @@ export function PostNeedPage({
           </div>
         </section>
 
+        {!editingNeedId && (
+          <section className="glass rounded-[8px] p-5">
+            {user && isVerified && cloudProfile ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2A1A1F] dark:text-[#F2E9EC]">
+                    <Cloud className="h-4 w-4 text-[#8E2C4A] dark:text-[#E49CB8]" aria-hidden="true" />
+                    <span>Publish to shared Find a Team board</span>
+                  </p>
+                  <p className="text-xs text-[#473138] dark:text-[#D4C3C9]">
+                    Saves this team in Cloud Firestore so other student accounts
+                    can discover it and send join requests.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={publishToCloud}
+                  onClick={() => setPublishToCloud((prev) => !prev)}
+                  className={`min-h-[38px] rounded-[6px] px-4 py-1.5 text-sm font-semibold ${
+                    publishToCloud
+                      ? 'bg-[#8E2C4A] text-white'
+                      : 'glass-input text-[#473138] dark:text-[#D4C3C9]'
+                  }`}
+                >
+                  {publishToCloud ? 'Sharing: On' : 'Local only'}
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <p className="text-[#473138] dark:text-[#D4C3C9]">
+                  Sign in with a verified student account to publish this team
+                  to Cloud Firestore for other students to join.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('login')}
+                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#8E2C4A] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[#702038]"
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  <span>Sign in to publish</span>
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
         <div className="glass-elevated sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[8px] p-4">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="submit"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] bg-[#8E2C4A] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#702038] whitespace-nowrap"
+              disabled={publishing}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] bg-[#8E2C4A] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#702038] disabled:opacity-60 whitespace-nowrap"
             >
               {editingNeedId ? (
                 <>
@@ -441,7 +560,13 @@ export function PostNeedPage({
               ) : (
                 <>
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Post project need</span>
+                  <span>
+                    {publishing
+                      ? 'Publishing team…'
+                      : publishToCloud && cloudProfile && isVerified
+                        ? 'Create & publish team'
+                        : 'Post project need'}
+                  </span>
                 </>
               )}
             </button>

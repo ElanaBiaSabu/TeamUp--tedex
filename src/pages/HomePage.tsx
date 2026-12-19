@@ -133,11 +133,18 @@ export function HomePage({
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
-            onClick={() => onNavigate('profile')}
+            onClick={() => onNavigate('find-teams')}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] bg-[#8E2C4A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#702038] whitespace-nowrap shrink-0"
           >
-            <span>Create your profile</span>
+            <span>Find a Team</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            className="glass-input inline-flex min-h-[44px] items-center gap-2 rounded-[6px] px-5 py-2.5 text-sm font-semibold text-[#2A1A1F] hover:border-[#8E2C4A] whitespace-nowrap shrink-0 dark:text-[#F2E9EC]"
+          >
+            <span>Create your profile</span>
           </button>
           <button
             type="button"

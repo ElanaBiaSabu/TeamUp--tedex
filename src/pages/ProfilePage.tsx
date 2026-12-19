@@ -15,6 +15,7 @@ import { SPOT_IMAGES, SpotIllustration } from '../components/BrandVisuals';
 import { CertificateModal } from '../components/CertificateModal';
 import { FreeSlotGrid } from '../components/FreeSlotGrid';
 import { SkillProofModal } from '../components/SkillProofModal';
+import { StudentAccountCard } from '../components/StudentAccountCard';
 import {
   BRANCH_OPTIONS,
   SKILL_CATALOG,
@@ -38,6 +39,7 @@ interface ProfilePageProps {
   profile: StudentProfile;
   onUpdateProfile: (next: StudentProfile) => void;
   onResetDemoData: () => void;
+  onOpenAuth: (mode?: 'login' | 'register') => void;
   onNavigate: (page: PageId) => void;
 }
 
@@ -45,6 +47,7 @@ export function ProfilePage({
   profile,
   onUpdateProfile,
   onResetDemoData,
+  onOpenAuth,
   onNavigate,
 }: ProfilePageProps) {
   const [newSkillName, setNewSkillName] = useState(SKILL_CATALOG[0]);
@@ -417,6 +420,8 @@ export function ProfilePage({
           )}
         </div>
       </div>
+
+      <StudentAccountCard onOpenAuth={onOpenAuth} />
 
       {validationError && (
         <div

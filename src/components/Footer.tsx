@@ -28,8 +28,8 @@ export function Footer({ onNavigate }: FooterProps) {
             </div>
             <p className="text-sm leading-relaxed text-[#473138] dark:text-[#D4C3C9]">
               Campus teammate finder for student hackathons, club builds, and
-              course projects. Student profiles marked Sample are fictional demo
-              data stored locally in your browser.
+              course projects. Shared teams, student accounts, and join requests
+              are powered by Firebase Authentication and Cloud Firestore.
             </p>
           </div>
 
@@ -64,6 +64,24 @@ export function Footer({ onNavigate }: FooterProps) {
                     className="hover:text-[#8E2C4A] dark:hover:text-[#E49CB8]"
                   >
                     Post a need
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#find-teams"
+                    onClick={(e) => handleLink(e, 'find-teams')}
+                    className="hover:text-[#8E2C4A] dark:hover:text-[#E49CB8]"
+                  >
+                    Find a Team
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#my-teams"
+                    onClick={(e) => handleLink(e, 'my-teams')}
+                    className="hover:text-[#8E2C4A] dark:hover:text-[#E49CB8]"
+                  >
+                    My Teams
                   </a>
                 </li>
                 <li>
@@ -129,7 +147,7 @@ export function Footer({ onNavigate }: FooterProps) {
           <span className="mx-2" aria-hidden="true">
             /
           </span>
-          <span>Local browser storage only</span>
+          <span>Firebase Auth &amp; Cloud Firestore + sample matching preview</span>
         </div>
       </div>
     </footer>

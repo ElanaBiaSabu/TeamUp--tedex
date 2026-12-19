@@ -1,0 +1,369 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated student profile containing academic details, technical skills, and private contact/email PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Student full name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "description": "Student account email (private PII).",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "college": {
+          "type": "string",
+          "description": "College or university name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "description": "Academic department or branch.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "semester": {
+          "type": "string",
+          "description": "Current semester or year label.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "skills": {
+          "type": "array",
+          "description": "Student technical skills (max 25)."
+        },
+        "wantsToLearn": {
+          "type": "array",
+          "description": "Skills the student wants to learn (max 20)."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short student bio.",
+          "maxLength": 400
+        },
+        "contact": {
+          "type": "string",
+          "description": "Optional private contact handle shared only after team acceptance.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "college",
+        "department",
+        "semester",
+        "skills",
+        "wantsToLearn",
+        "bio",
+        "contact",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Shared hackathon or technical event team post created by a student leader.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Team document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamName": {
+          "type": "string",
+          "description": "Name of the team.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "eventName": {
+          "type": "string",
+          "description": "Hackathon or technical event name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "description": "Team goals and role expectations.",
+          "maxLength": 500
+        },
+        "requiredSkills": {
+          "type": "array",
+          "description": "Skills required by the team (1 to 15 items)."
+        },
+        "maxSize": {
+          "type": "integer",
+          "description": "Maximum allowed team size including leader (2 to 10)."
+        },
+        "memberCount": {
+          "type": "integer",
+          "description": "Current number of accepted members including leader."
+        },
+        "memberIds": {
+          "type": "array",
+          "description": "Bounded list of current member UIDs (max 10) for My Teams queries."
+        },
+        "leaderUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the team leader.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "leaderName": {
+          "type": "string",
+          "description": "Display name of the team leader.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "leaderCollege": {
+          "type": "string",
+          "description": "College name of the team leader.",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "full"],
+          "description": "Whether the team has open positions left."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Must be true so authenticated students can discover the team."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the team was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the team was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "teamName",
+        "eventName",
+        "description",
+        "requiredSkills",
+        "maxSize",
+        "memberCount",
+        "memberIds",
+        "leaderUid",
+        "leaderName",
+        "leaderCollege",
+        "status",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Roster record for an accepted member or leader inside a team subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Member Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Member display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "college": {
+          "type": "string",
+          "description": "Member college name.",
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "description": "Member department.",
+          "maxLength": 80
+        },
+        "semester": {
+          "type": "string",
+          "description": "Member semester.",
+          "maxLength": 40
+        },
+        "skills": {
+          "type": "array",
+          "description": "Member technical skills snapshot (max 25)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["leader", "member"],
+          "description": "Member role within the team."
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the member joined."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "college",
+        "department",
+        "semester",
+        "skills",
+        "role",
+        "joinedAt"
+      ]
+    },
+    "JoinRequest": {
+      "title": "JoinRequest",
+      "description": "Deterministic join request from a student to a team (ID format: {teamId}_{applicantUid}).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Deterministic ID equal to {teamId}_{applicantUid}.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamId": {
+          "type": "string",
+          "description": "Target team ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamName": {
+          "type": "string",
+          "description": "Snapshot of the target team name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "eventName": {
+          "type": "string",
+          "description": "Snapshot of the target event name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "leaderUid": {
+          "type": "string",
+          "description": "UID of the team leader who owns the decision.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "applicantUid": {
+          "type": "string",
+          "description": "UID of the student requesting to join.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "applicantName": {
+          "type": "string",
+          "description": "Display name of the applicant.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "applicantCollege": {
+          "type": "string",
+          "description": "Applicant college name.",
+          "maxLength": 120
+        },
+        "applicantDepartment": {
+          "type": "string",
+          "description": "Applicant department.",
+          "maxLength": 80
+        },
+        "applicantSemester": {
+          "type": "string",
+          "description": "Applicant semester.",
+          "maxLength": 40
+        },
+        "applicantSkills": {
+          "type": "array",
+          "description": "Snapshot of applicant technical skills (max 25)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Optional note from the applicant to the leader.",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "rejected"],
+          "description": "Current status of the join request."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the request was submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the request was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "teamId",
+        "teamName",
+        "eventName",
+        "leaderUid",
+        "applicantUid",
+        "applicantName",
+        "applicantCollege",
+        "applicantDepartment",
+        "applicantSemester",
+        "applicantSkills",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile documents holding academic details, skills, and PII (email/contact)."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Shared teams created by authenticated students for hackathons and technical events."
+    },
+    "/teams/{teamId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Roster of accepted members and the team leader for each team."
+    },
+    "/joinRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/JoinRequest" },
+      "description": "Student join requests keyed deterministically by {teamId}_{applicantUid} to prevent duplicates."
+    }
+  }
+}
