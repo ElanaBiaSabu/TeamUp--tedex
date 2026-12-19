@@ -72,7 +72,7 @@ export function RoseBackground({ variant, isDark }: RoseBackgroundProps) {
           }
         >
           <picture>
-            <source srcSet="/assets/rose-full-bloom.webp" type="image/webp" />
+            <source srcSet={`${import.meta.env.BASE_URL}assets/rose-full-bloom.webp`} type="image/webp" />
             <img
              src={`${import.meta.env.BASE_URL}assets/rose-full-bloom.png`}
               width={564}
