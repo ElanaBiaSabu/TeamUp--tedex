@@ -51,7 +51,7 @@ export function RoseBackground({ variant, isDark }: RoseBackgroundProps) {
       <div
         ref={paperRef}
         className="absolute -inset-3 bg-cover bg-center will-change-transform dark:opacity-10"
-        style={{ backgroundImage: 'url(`${import.meta.env.BASE_URL}assets/paper-texture.webp`)}}
+       style={{ backgroundImage: `url(${import.meta.env.BASE_URL}assets/paper-texture.webp)` }}
       />
 
       {/* Layer 2: Full bloom rose positioned higher on home, lower-right & faded on inner pages */}
