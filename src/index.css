@@ -1,0 +1,147 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-serif: "Playfair Display", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --glass-bg: rgba(252, 250, 246, 0.88);
+  --glass-bg-elevated: rgba(255, 253, 250, 0.95);
+  --glass-input-bg: rgba(255, 255, 255, 0.92);
+  --glass-fallback-bg: rgba(252, 250, 246, 0.96);
+  --glass-border: rgba(90, 26, 43, 0.15);
+  --glass-shadow: 0 2px 14px rgba(42, 26, 31, 0.05);
+  --glass-blur: blur(12px);
+}
+
+.dark {
+  color-scheme: dark;
+  --glass-bg: rgba(31, 24, 28, 0.88);
+  --glass-bg-elevated: rgba(37, 29, 33, 0.95);
+  --glass-input-bg: rgba(44, 35, 40, 0.92);
+  --glass-fallback-bg: rgba(31, 24, 28, 0.96);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+}
+
+.glass,
+.glass-elevated,
+.glass-input {
+  background: var(--glass-fallback-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-input {
+  box-shadow: none;
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+
+  .glass-elevated {
+    background: var(--glass-bg-elevated);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+
+  .glass-input {
+    background: var(--glass-input-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+  }
+
+  select option {
+    background-color: #fbf9f5;
+    color: #2a1a1f;
+  }
+
+  .dark select option {
+    background-color: #251d21;
+    color: #f2e9ec;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-property: color, background-color, border-color, opacity, transform;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  :focus-visible {
+    outline: 2px solid #8E2C4A;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes rose-petal-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--petal-opacity, 0.35);
+  }
+  50% {
+    transform: translate3d(18px, 52vh, 0) rotate(130deg);
+    opacity: var(--petal-opacity, 0.35);
+  }
+  88% {
+    opacity: var(--petal-opacity, 0.35);
+  }
+  100% {
+    transform: translate3d(-14px, 112vh, 0) rotate(260deg);
+    opacity: 0;
+  }
+}
+
+.rose-petal {
+  animation-name: rose-petal-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.rose-bg-root[data-paused="true"] .rose-petal {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .rose-petals-layer {
+    display: none;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

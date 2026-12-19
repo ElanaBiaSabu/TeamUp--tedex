@@ -1,0 +1,8 @@
+{
+  "name": "Remix TeamUp",
+  "description": "Find campus teammates by complementary skills and matching free hours for SIH, GSSoC, club builds, and course projects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
