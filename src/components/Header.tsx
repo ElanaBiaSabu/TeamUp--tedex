@@ -31,7 +31,7 @@ export function Header({
   onOpenAuth,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { user, cloudProfile, logout } = useAuth();
+  const { user, authReady, cloudProfile, logout } = useAuth();
 
   const handleSelectPage = (page: PageId) => {
     onNavigate(page);
@@ -87,7 +87,12 @@ export function Header({
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
-          {user ? (
+          {!authReady ? (
+            <span
+              aria-hidden="true"
+              className="glass-input inline-flex min-h-[40px] w-[86px] items-center justify-center rounded-[6px] opacity-60"
+            />
+          ) : user ? (
             <button
               type="button"
               onClick={() => void logout()}

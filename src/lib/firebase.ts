@@ -1,5 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -7,6 +13,13 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+
+// Ensure authentication state persists reliably across page refreshes
+void setPersistence(auth, browserLocalPersistence).catch(() =>
+  setPersistence(auth, browserSessionPersistence).catch((err) => {
+    console.warn('Could not configure Firebase auth persistence:', err);
+  })
+);
 
 export enum OperationType {
   CREATE = 'create',
@@ -69,14 +82,32 @@ export function getFriendlyFirebaseError(error: unknown): string {
     if (msg.includes('auth/email-already-in-use')) {
       return 'An account with this email already exists. Try signing in instead.';
     }
+    if (msg.includes('auth/account-exists-with-different-credential')) {
+      return 'An account already exists with this email using a different sign-in method. Sign in with that method instead.';
+    }
     if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password')) {
       return 'Incorrect email or password. Please check and try again.';
+    }
+    if (msg.includes('auth/user-disabled')) {
+      return 'This student account has been disabled in Firebase Authentication.';
     }
     if (msg.includes('auth/weak-password')) {
       return 'Please choose a password of at least 6 characters.';
     }
+    if (msg.includes('auth/popup-blocked')) {
+      return 'Your browser blocked the Google sign-in popup. Allow popups for this site and try again.';
+    }
     if (msg.includes('auth/popup-closed-by-user')) {
       return 'Sign-in window was closed before finishing.';
+    }
+    if (msg.includes('auth/cancelled-popup-request')) {
+      return 'Another sign-in window is already open or interrupted. Please try again.';
+    }
+    if (msg.includes('auth/network-request-failed')) {
+      return 'Network error while contacting Firebase. Check your internet connection and try again.';
+    }
+    if (msg.includes('auth/internal-error')) {
+      return 'Firebase encountered an internal authentication error. Check that your browser allows popups and cookies, then try again.';
     }
     if (msg.includes('auth/unauthorized-domain')) {
       return 'This domain is not authorized in Firebase Authentication → Settings → Authorized domains.';

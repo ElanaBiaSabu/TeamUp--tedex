@@ -28,12 +28,17 @@ export function AuthModal({
 }: AuthModalProps) {
   const {
     user,
+    authReady,
+    cloudProfile,
+    profileLoading,
+    profileError,
     isVerified,
     needsProfileSetup,
     signInWithGoogle,
     signInWithEmail,
     registerWithEmail,
     completeProfileSetup,
+    retryLoadProfile,
     resendVerificationEmail,
     refreshAuthAndProfile,
     logout,
@@ -52,8 +57,28 @@ export function AuthModal({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const showProfileSetup = forceProfileSetup || needsProfileSetup;
   const showVerificationStep = Boolean(user && !isVerified);
+  const showProfileLoading = Boolean(user && isVerified && profileLoading);
+  const showProfileError = Boolean(user && isVerified && !profileLoading && profileError);
+  const showProfileSetup = Boolean(
+    !showVerificationStep && !showProfileLoading && !showProfileError && (forceProfileSetup || needsProfileSetup)
+  );
+  const showSignedInTransition = Boolean(
+    user && isVerified && !profileLoading && !profileError && cloudProfile
+  );
+  const showSignInForm =
+    !showVerificationStep &&
+    !showProfileLoading &&
+    !showProfileError &&
+    !showProfileSetup &&
+    !showSignedInTransition;
+
+  // Close the dialog automatically once a returning verified user's profile loads
+  useEffect(() => {
+    if (authReady && user && isVerified && !profileLoading && cloudProfile && !profileError) {
+      onClose();
+    }
+  }, [authReady, user, isVerified, profileLoading, cloudProfile, profileError, onClose]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -104,8 +129,13 @@ export function AuthModal({
     setNotice(null);
     setBusy(true);
     try {
-      await signInWithGoogle();
-      // Modal stays open automatically if profile setup is required
+      const result = await signInWithGoogle();
+      if (result.error) {
+        setError(result.error);
+      } else if (result.emailVerified && result.profile) {
+        onClose();
+      }
+      // Otherwise modal stays open for verification or first-time profile setup
     } catch (err) {
       setError(getFriendlyFirebaseError(err));
     } finally {
@@ -123,7 +153,30 @@ export function AuthModal({
     }
     setBusy(true);
     try {
-      await signInWithEmail(email, password);
+      const result = await signInWithEmail(email, password);
+      if (result.error) {
+        setError(result.error);
+      } else if (result.emailVerified && result.profile) {
+        onClose();
+      }
+    } catch (err) {
+      setError(getFriendlyFirebaseError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRetryProfileLoad = async () => {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const result = await retryLoadProfile();
+      if (result.error) {
+        setError(result.error);
+      } else if (result.emailVerified && result.profile) {
+        onClose();
+      }
     } catch (err) {
       setError(getFriendlyFirebaseError(err));
     } finally {
@@ -246,18 +299,30 @@ export function AuthModal({
             >
               {showVerificationStep
                 ? 'Verify your email'
-                : showProfileSetup
-                  ? 'Complete student registration'
-                  : mode === 'register'
-                    ? 'Register student account'
-                    : 'Student sign in'}
+                : showProfileLoading
+                  ? 'Signing you in'
+                  : showProfileError
+                    ? 'Could not load profile'
+                    : showSignedInTransition
+                      ? 'Signed in'
+                      : showProfileSetup
+                        ? 'Complete student registration'
+                        : mode === 'register'
+                          ? 'Register student account'
+                          : 'Student sign in'}
             </h2>
             <p className="text-sm text-[#473138] dark:text-[#D4C3C9]">
               {showVerificationStep
                 ? 'Email verification protects shared teams and join requests.'
-                : showProfileSetup
-                  ? 'Add your college details and skills so teams can match with you.'
-                  : 'Sign in with Firebase to create teams, match skills, and send join requests.'}
+                : showProfileLoading
+                  ? 'Loading your student profile from Cloud Firestore…'
+                  : showProfileError
+                    ? 'Your Google/email sign-in succeeded, but we could not fetch your profile.'
+                    : showSignedInTransition
+                      ? `Welcome back${cloudProfile?.name ? `, ${cloudProfile.name}` : ''}.`
+                      : showProfileSetup
+                        ? 'Add your college details and skills so teams can match with you.'
+                        : 'Sign in with Firebase to create teams, match skills, and send join requests.'}
             </p>
           </div>
 
@@ -274,12 +339,12 @@ export function AuthModal({
         </div>
 
         <div className="mt-5 space-y-5">
-          {error && (
+          {(error || (showProfileError && profileError)) && (
             <div
               role="alert"
               className="glass-input rounded-[6px] border-[#8E2C4A] px-4 py-3 text-sm font-medium text-[#8E2C4A] dark:text-[#F2C2D4]"
             >
-              {error}
+              {error || profileError}
             </div>
           )}
 
@@ -489,7 +554,75 @@ export function AuthModal({
             </form>
           )}
 
-          {!showVerificationStep && !showProfileSetup && (
+          {showProfileLoading && (
+            <div className="glass-input flex items-center gap-3 rounded-[6px] p-5 text-sm text-[#473138] dark:text-[#D4C3C9]">
+              <RefreshCw
+                className="h-4 w-4 shrink-0 animate-spin text-[#8E2C4A] dark:text-[#E49CB8]"
+                aria-hidden="true"
+              />
+              <span>
+                Signed in as{' '}
+                <strong className="font-semibold text-[#2A1A1F] dark:text-[#F2E9EC]">
+                  {user?.email}
+                </strong>
+                . Loading your TeamUp profile…
+              </span>
+            </div>
+          )}
+
+          {showProfileError && (
+            <div className="space-y-4">
+              <p className="text-sm text-[#473138] dark:text-[#D4C3C9]">
+                You are authenticated as{' '}
+                <strong className="font-semibold text-[#2A1A1F] dark:text-[#F2E9EC]">
+                  {user?.email}
+                </strong>
+                . Retry loading your profile, or sign out to switch accounts.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleRetryProfileLoad()}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-[6px] bg-[#8E2C4A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#702038] disabled:opacity-60"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <span>{busy ? 'Retrying…' : 'Retry loading profile'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void logout().then(onClose)}
+                  className="glass-input inline-flex min-h-[42px] items-center gap-2 rounded-[6px] px-4 py-2 text-sm font-medium text-[#473138] hover:text-[#8E2C4A] dark:text-[#D4C3C9]"
+                >
+                  Log out
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showSignedInTransition && (
+            <div className="space-y-4">
+              <div className="glass-input flex items-center gap-3 rounded-[6px] p-4 text-sm text-[#2A1A1F] dark:text-[#F2E9EC]">
+                <Check
+                  className="h-5 w-5 shrink-0 text-[#8E2C4A] dark:text-[#E49CB8]"
+                  aria-hidden="true"
+                />
+                <span>
+                  Signed in as <strong>{user?.email}</strong>.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex min-h-[42px] w-full items-center justify-center rounded-[6px] bg-[#8E2C4A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#702038]"
+              >
+                Continue to TeamUp
+              </button>
+            </div>
+          )}
+
+          {showSignInForm && (
             <>
               <button
                 type="button"

@@ -14,10 +14,11 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { auth, googleProvider } from '../lib/firebase';
+import { auth, getFriendlyFirebaseError, googleProvider } from '../lib/firebase';
 import { fetchUserProfile, saveUserProfile } from '../services/firestoreService';
 import type { CloudUserProfile } from '../types';
 
@@ -34,15 +35,22 @@ export interface RegistrationDetails {
   contact?: string;
 }
 
+export interface ProfileLoadResult {
+  profile: CloudUserProfile | null;
+  error: string | null;
+  emailVerified: boolean;
+}
+
 interface AuthContextValue {
   user: User | null;
   authReady: boolean;
   cloudProfile: CloudUserProfile | null;
   profileLoading: boolean;
+  profileError: string | null;
   isVerified: boolean;
   needsProfileSetup: boolean;
-  signInWithGoogle: () => Promise<void>;
-  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<ProfileLoadResult>;
+  signInWithEmail: (email: string, password: string) => Promise<ProfileLoadResult>;
   registerWithEmail: (
     email: string,
     password: string,
@@ -50,6 +58,7 @@ interface AuthContextValue {
   ) => Promise<{ needsVerification: boolean }>;
   completeProfileSetup: (details: RegistrationDetails) => Promise<CloudUserProfile>;
   updateCloudProfile: (details: RegistrationDetails) => Promise<CloudUserProfile>;
+  retryLoadProfile: () => Promise<ProfileLoadResult>;
   resendVerificationEmail: () => Promise<void>;
   refreshAuthAndProfile: () => Promise<boolean>;
   logout: () => Promise<void>;
@@ -88,56 +97,117 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [cloudProfile, setCloudProfile] = useState<CloudUserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [emailVerifiedState, setEmailVerifiedState] = useState(false);
 
-  const loadProfileForUser = useCallback(async (firebaseUser: User) => {
-    setProfileLoading(true);
-    try {
-      const existing = await fetchUserProfile(firebaseUser.uid);
-      if (existing) {
-        setCloudProfile(existing);
-        clearPendingDraft();
-        return existing;
+  const inFlightLoadRef = useRef<{
+    uid: string;
+    promise: Promise<ProfileLoadResult>;
+  } | null>(null);
+  const loadEpochRef = useRef(0);
+
+  const loadProfileForUser = useCallback(
+    async (firebaseUser: User, options?: { force?: boolean }): Promise<ProfileLoadResult> => {
+      if (!options?.force && inFlightLoadRef.current?.uid === firebaseUser.uid) {
+        return inFlightLoadRef.current.promise;
       }
-      if (firebaseUser.emailVerified && firebaseUser.email) {
-        const draft = readPendingDraft();
-        if (draft && draft.name && draft.college && draft.department && draft.semester) {
-          const created = await saveUserProfile({
-            uid: firebaseUser.uid,
-            name: draft.name,
-            email: firebaseUser.email,
-            college: draft.college,
-            department: draft.department,
-            semester: draft.semester,
-            skills: draft.skills,
-            wantsToLearn: draft.wantsToLearn,
-            bio: draft.bio,
-            contact: draft.contact,
-            isNew: true,
-          });
-          setCloudProfile(created);
-          clearPendingDraft();
-          return created;
+
+      const epoch = ++loadEpochRef.current;
+      setProfileLoading(true);
+      setProfileError(null);
+
+      const promise = (async (): Promise<ProfileLoadResult> => {
+        try {
+          const existing = await fetchUserProfile(firebaseUser.uid);
+          if (epoch !== loadEpochRef.current) {
+            return {
+              profile: existing,
+              error: null,
+              emailVerified: Boolean(firebaseUser.emailVerified),
+            };
+          }
+          if (existing) {
+            setCloudProfile(existing);
+            clearPendingDraft();
+            return {
+              profile: existing,
+              error: null,
+              emailVerified: Boolean(firebaseUser.emailVerified),
+            };
+          }
+          if (firebaseUser.emailVerified && firebaseUser.email) {
+            const draft = readPendingDraft();
+            if (draft && draft.name && draft.college && draft.department && draft.semester) {
+              const created = await saveUserProfile({
+                uid: firebaseUser.uid,
+                name: draft.name,
+                email: firebaseUser.email,
+                college: draft.college,
+                department: draft.department,
+                semester: draft.semester,
+                skills: draft.skills,
+                wantsToLearn: draft.wantsToLearn,
+                bio: draft.bio,
+                contact: draft.contact,
+                isNew: true,
+              });
+              if (epoch === loadEpochRef.current) {
+                setCloudProfile(created);
+                clearPendingDraft();
+              }
+              return {
+                profile: created,
+                error: null,
+                emailVerified: Boolean(firebaseUser.emailVerified),
+              };
+            }
+          }
+          setCloudProfile(null);
+          return {
+            profile: null,
+            error: null,
+            emailVerified: Boolean(firebaseUser.emailVerified),
+          };
+        } catch (err) {
+          console.error('Could not load student profile:', err);
+          const friendly = getFriendlyFirebaseError(err);
+          if (epoch === loadEpochRef.current) {
+            setCloudProfile(null);
+            setProfileError(friendly);
+          }
+          return {
+            profile: null,
+            error: friendly,
+            emailVerified: Boolean(firebaseUser.emailVerified),
+          };
+        } finally {
+          if (inFlightLoadRef.current?.uid === firebaseUser.uid && epoch === loadEpochRef.current) {
+            inFlightLoadRef.current = null;
+          }
+          if (epoch === loadEpochRef.current) {
+            setProfileLoading(false);
+          }
         }
-      }
-      setCloudProfile(null);
-      return null;
-    } catch (err) {
-      console.error('Could not load student profile:', err);
-      setCloudProfile(null);
-      return null;
-    } finally {
-      setProfileLoading(false);
-    }
-  }, []);
+      })();
+
+      inFlightLoadRef.current = { uid: firebaseUser.uid, promise };
+      return promise;
+    },
+    []
+  );
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
+      setEmailVerifiedState(Boolean(firebaseUser?.emailVerified));
       setAuthReady(true);
       if (firebaseUser) {
         void loadProfileForUser(firebaseUser);
       } else {
+        loadEpochRef.current += 1;
+        inFlightLoadRef.current = null;
         setCloudProfile(null);
+        setProfileError(null);
         setProfileLoading(false);
       }
     });
@@ -146,13 +216,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = useCallback(async () => {
     const cred = await signInWithPopup(auth, googleProvider);
-    await loadProfileForUser(cred.user);
+    setUser(cred.user);
+    setEmailVerifiedState(Boolean(cred.user.emailVerified));
+    setAuthReady(true);
+    return loadProfileForUser(cred.user);
   }, [loadProfileForUser]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      await loadProfileForUser(cred.user);
+      setUser(cred.user);
+      setEmailVerifiedState(Boolean(cred.user.emailVerified));
+      setAuthReady(true);
+      return loadProfileForUser(cred.user);
     },
     [loadProfileForUser]
   );
@@ -175,6 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Surface via UI resend action
         }
         setUser(cred.user);
+        setEmailVerifiedState(false);
         return { needsVerification: true };
       }
       const saved = await saveUserProfile({
@@ -192,6 +269,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       clearPendingDraft();
       setCloudProfile(saved);
+      setProfileError(null);
+      setEmailVerifiedState(true);
       return { needsVerification: false };
     },
     []
@@ -218,6 +297,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       clearPendingDraft();
       setCloudProfile(saved);
+      setProfileError(null);
       return saved;
     },
     [cloudProfile]
@@ -243,10 +323,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isNew: !cloudProfile,
       });
       setCloudProfile(saved);
+      setProfileError(null);
       return saved;
     },
     [cloudProfile]
   );
+
+  const retryLoadProfile = useCallback(async (): Promise<ProfileLoadResult> => {
+    const current = auth.currentUser;
+    if (!current) {
+      return { profile: null, error: 'Please sign in first.', emailVerified: false };
+    }
+    return loadProfileForUser(current, { force: true });
+  }, [loadProfileForUser]);
 
   const resendVerificationEmail = useCallback(async () => {
     if (!auth.currentUser) {
@@ -261,9 +350,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await reload(current);
     // Force refresh ID token so Firestore rules see email_verified == true
     await current.getIdToken(true);
+    const verified = Boolean(auth.currentUser?.emailVerified);
     setUser(auth.currentUser);
-    if (auth.currentUser?.emailVerified) {
-      await loadProfileForUser(auth.currentUser);
+    setEmailVerifiedState(verified);
+    if (auth.currentUser && verified) {
+      await loadProfileForUser(auth.currentUser, { force: true });
       return true;
     }
     return false;
@@ -271,13 +362,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     clearPendingDraft();
+    loadEpochRef.current += 1;
+    inFlightLoadRef.current = null;
     await signOut(auth);
     setCloudProfile(null);
+    setProfileError(null);
+    setEmailVerifiedState(false);
+    setProfileLoading(false);
   }, []);
 
-  const isVerified = Boolean(user?.emailVerified);
+  const isVerified = Boolean(user && (emailVerifiedState || user.emailVerified));
   const needsProfileSetup = Boolean(
-    authReady && user && isVerified && !profileLoading && !cloudProfile
+    authReady && user && isVerified && !profileLoading && !cloudProfile && !profileError
   );
 
   return (
@@ -287,6 +383,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authReady,
         cloudProfile,
         profileLoading,
+        profileError,
         isVerified,
         needsProfileSetup,
         signInWithGoogle,
@@ -294,6 +391,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         registerWithEmail,
         completeProfileSetup,
         updateCloudProfile,
+        retryLoadProfile,
         resendVerificationEmail,
         refreshAuthAndProfile,
         logout,
