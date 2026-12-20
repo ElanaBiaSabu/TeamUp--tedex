@@ -310,6 +310,7 @@ service cloud.firestore {
     match /joinRequests/{requestId} {
       allow get: if isSignedIn()
         && isValidId(requestId)
+        && resource != null
         && (
           existing().applicantUid == request.auth.uid
           || existing().leaderUid == request.auth.uid

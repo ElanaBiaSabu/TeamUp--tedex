@@ -52,6 +52,7 @@ export function FindTeamsPage({ onOpenAuth, onNavigate }: FindTeamsPageProps) {
   const [membersLoading, setMembersLoading] = useState(false);
   const [joinTarget, setJoinTarget] = useState<CloudTeam | null>(null);
   const [joinNote, setJoinNote] = useState('');
+  const [joinError, setJoinError] = useState<string | null>(null);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -142,25 +143,46 @@ export function FindTeamsPage({ onOpenAuth, onNavigate }: FindTeamsPageProps) {
   const handleSendJoinRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!joinTarget) return;
-    if (!cloudProfile || !isVerified) {
+    if (!user) {
+      setJoinError('Please sign in to send a join request.');
+      onOpenAuth('login');
+      return;
+    }
+    if (!isVerified) {
+      setJoinError('Please verify your email address before sending a join request.');
       onOpenAuth('register');
       return;
     }
+    if (!cloudProfile) {
+      setJoinError('Please complete your student profile before sending a join request.');
+      onOpenAuth('register');
+      return;
+    }
+    if (user.uid !== cloudProfile.uid) {
+      setJoinError('Your signed-in account changed. Please refresh and try again.');
+      return;
+    }
     setSubmittingId(joinTarget.id);
+    setJoinError(null);
     setError(null);
     setFeedback(null);
+    const targetTeam = joinTarget;
     try {
       const created = await submitJoinRequest({
-        team: joinTarget,
+        team: targetTeam,
         applicant: cloudProfile,
         message: joinNote.trim(),
       });
       setSentRequests((prev) => [created, ...prev.filter((r) => r.id !== created.id)]);
-      setFeedback(`Request sent to "${joinTarget.teamName}". Track it in My Teams.`);
+      setFeedback(`Request sent to "${targetTeam.teamName}". Track it in My Teams.`);
       setJoinTarget(null);
       setJoinNote('');
+      setJoinError(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setError(getFriendlyFirebaseError(err));
+      const friendly = getFriendlyFirebaseError(err);
+      console.error('Failed to send join request:', err);
+      setJoinError(friendly);
     } finally {
       setSubmittingId(null);
     }
@@ -496,6 +518,7 @@ export function FindTeamsPage({ onOpenAuth, onNavigate }: FindTeamsPageProps) {
                           onClick={() => {
                             setJoinTarget(team);
                             setJoinNote('');
+                            setJoinError(null);
                           }}
                           className="inline-flex min-h-[40px] items-center gap-2 rounded-[6px] bg-[#8E2C4A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#702038] disabled:cursor-not-allowed disabled:opacity-50"
                         >
@@ -528,7 +551,10 @@ export function FindTeamsPage({ onOpenAuth, onNavigate }: FindTeamsPageProps) {
           aria-labelledby="join-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setJoinTarget(null);
+            if (e.target === e.currentTarget && submittingId !== joinTarget.id) {
+              setJoinTarget(null);
+              setJoinError(null);
+            }
           }}
         >
           <form
@@ -550,12 +576,24 @@ export function FindTeamsPage({ onOpenAuth, onNavigate }: FindTeamsPageProps) {
               <button
                 type="button"
                 aria-label="Close join dialog"
-                onClick={() => setJoinTarget(null)}
+                onClick={() => {
+                  setJoinTarget(null);
+                  setJoinError(null);
+                }}
                 className="glass-input inline-flex h-8 w-8 items-center justify-center rounded-[6px]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
+
+            {joinError && (
+              <div
+                role="alert"
+                className="glass-input rounded-[6px] border-[#8E2C4A] px-3.5 py-2.5 text-sm font-medium text-[#8E2C4A] dark:text-[#F2C2D4]"
+              >
+                {joinError}
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label
@@ -578,7 +616,10 @@ export function FindTeamsPage({ onOpenAuth, onNavigate }: FindTeamsPageProps) {
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setJoinTarget(null)}
+                onClick={() => {
+                  setJoinTarget(null);
+                  setJoinError(null);
+                }}
                 className="glass-input rounded-[6px] px-4 py-2 text-sm font-semibold text-[#2A1A1F] dark:text-[#F2E9EC]"
               >
                 Cancel

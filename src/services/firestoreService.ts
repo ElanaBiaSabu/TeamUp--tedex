@@ -372,14 +372,6 @@ export async function submitJoinRequest(input: {
 
   try {
     const reqRef = doc(db, 'joinRequests', requestId);
-    const existingSnap = await getDoc(reqRef);
-    if (existingSnap.exists()) {
-      const existingData = existingSnap.data() as CloudJoinRequest;
-      throw new Error(
-        `You already have a ${existingData.status} request for this team.`
-      );
-    }
-
     const payload = {
       id: requestId,
       teamId: input.team.id,
@@ -398,6 +390,8 @@ export async function submitJoinRequest(input: {
       updatedAt: serverTimestamp(),
     };
 
+    // Call setDoc directly: firestore.rules enforces create-only for applicants,
+    // so non-existent docs don't hit a permission-denied on pre-flight getDoc.
     await setDoc(reqRef, payload);
 
     return {
@@ -406,14 +400,22 @@ export async function submitJoinRequest(input: {
       updatedAt: new Date().toISOString(),
     };
   } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.message.includes('already have a') ||
-        error.message.includes('already a member') ||
-        error.message.includes('already full') ||
-        error.message.includes('your own team'))
-    ) {
-      throw error;
+    // Check if the write was rejected because a request for this team already exists
+    try {
+      const existingSnap = await getDoc(doc(db, 'joinRequests', requestId));
+      if (existingSnap.exists()) {
+        const existingData = existingSnap.data() as CloudJoinRequest;
+        throw new Error(
+          `You already have a ${existingData.status} request for this team.`
+        );
+      }
+    } catch (lookupError) {
+      if (
+        lookupError instanceof Error &&
+        lookupError.message.includes('already have a')
+      ) {
+        throw lookupError;
+      }
     }
     handleFirestoreError(error, OperationType.CREATE, path);
   }
