@@ -209,10 +209,6 @@ export function FindTeamsPage({ onOpenAuth, onNavigate }: FindTeamsPageProps) {
           <h1 className="font-serif text-3xl font-bold text-[#2A1A1F] dark:text-[#F2E9EC]">
             Find a team
           </h1>
-          <p className="max-w-2xl text-base text-[#473138] dark:text-[#D4C3C9]">
-            Live teams posted by students in Cloud Firestore, ranked by exact
-            skill overlap with your profile.
-          </p>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
           <button

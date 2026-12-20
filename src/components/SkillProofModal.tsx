@@ -70,6 +70,7 @@ export function SkillProofModal({
 
   const repoHref = sanitizeExternalUrl(proof.repoUrl);
   const repoLabel = formatGitHubRepoLabel(proof.repoUrl);
+  const screenshotHref = sanitizeExternalUrl(proof.screenshotUrl);
   const parsedVideo = parseDemoVideoSource(proof.demoVideoUrl);
   const safeExternalVideo =
     parsedVideo.kind === 'none' ? sanitizeExternalUrl(proof.demoVideoUrl) : null;
@@ -224,6 +225,16 @@ export function SkillProofModal({
               </div>
             </div>
           ) : null}
+
+          {screenshotHref && (
+            <div className="overflow-hidden rounded-[6px] border border-[var(--glass-border)] bg-white p-2 dark:bg-[#1E181B]">
+              <img
+                src={screenshotHref}
+                alt={`Screenshot for ${proof.title}`}
+                className="max-h-[300px] w-full rounded-[4px] object-contain"
+              />
+            </div>
+          )}
 
           <div className="space-y-2">
             <p className="text-sm leading-relaxed text-[#2A1A1F] dark:text-[#F2E9EC]">

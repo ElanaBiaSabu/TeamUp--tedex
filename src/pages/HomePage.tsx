@@ -121,12 +121,12 @@ export function HomePage({
               textWrap: 'balance',
             }}
           >
-            Find campus teammates by skill and free hours
+            Find the Right Skills.
+            <br />
+            Build the Right Team
           </h1>
           <p className="mx-auto max-w-xl text-base leading-relaxed text-[#473138] dark:text-[#D4C3C9]">
-            Match with students for hackathons, club builds, and course
-            projects based on what you know, when you are free, and peer
-            endorsements.
+            Find campus teammates by skill and free hours
           </p>
         </div>
 

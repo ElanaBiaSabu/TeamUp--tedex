@@ -13,7 +13,7 @@ export type EventTag =
   | 'Club build'
   | 'TEDx event';
 
-export type RequestStatus = 'none' | 'requested' | 'accepted';
+export type RequestStatus = 'none' | 'requested' | 'accepted' | 'rejected';
 
 export type PageId =
   | 'home'
@@ -40,6 +40,7 @@ export interface StudentCertificate {
   skillsCovered?: string[];
   fileName?: string;
   fileDataUrl?: string;
+  isPrivate?: boolean;
 }
 
 export interface SkillProofDemoStep {
@@ -56,7 +57,9 @@ export interface SkillProof {
   demoVideoUrl?: string;
   demoDuration?: string;
   techStack?: string[];
+  screenshotUrl?: string;
   demoSteps?: SkillProofDemoStep[];
+  isPrivate?: boolean;
 }
 
 export interface PeerEndorsementNote {
@@ -91,6 +94,8 @@ export interface StudentProfile {
   isVerifiedCampus?: boolean;
   verifiedEmail?: string;
   verifierBadge?: string;
+  githubUrl?: string;
+  linkedinUrl?: string;
 }
 
 export interface ProjectNeed {
